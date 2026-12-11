@@ -493,7 +493,6 @@ li.donestep{opacity:.55}li.donestep .sq{text-decoration:line-through}
     <div class="sqme"><span class="small">Your party ID</span> <code id="sqId"></code> <button class="sm pri" id="sqIdCopy">Copy invite</button> <span class="small" id="sqNet"></span></div>
     <div class="ctl" style="margin-top:8px"><input id="sqIn" placeholder="Join a friend: paste their party ID (tqr-…)" style="flex:1;min-width:220px" autocomplete="off" spellcheck="false"><button id="sqAdd">Join</button></div>
     <p class="small" id="sqMsg" style="margin:6px 0 0"></p><div id="sqUpd"></div><div id="sqReq"></div><div id="sqList"></div>
-    <details class="fold small" style="margin-top:8px"><summary>Developer</summary><div style="margin:6px 0 0 14px"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="sqDev"> Share my planner version with my party, so they can update from me</label><div class="small" style="margin-top:4px">Your planner build: <code id="sqBuild"></code>. Turn this on only on the planner you keep up to date; friends get offered your version when it's newer than theirs.</div><div class="small" style="margin-top:4px;color:#ffb46b">Only take an update from someone you trust: the file they send runs in your browser like any web page.</div></div></details>
     <details class="fold small" style="margin-top:8px"><summary>Can't connect? Share by code instead</summary>
       <div class="ctl" style="margin:6px 0 0 14px"><button class="sm" id="sqCopy">Copy my squad code</button><input id="sqCodeIn" placeholder="Paste a friend's squad code" style="flex:1;min-width:200px"><button class="sm" id="sqCodeAdd">Add from code</button></div></details>
   </div>
@@ -516,10 +515,9 @@ li.donestep{opacity:.55}li.donestep .sq{text-decoration:line-through}
 </footer>
 <script>
 // Planner build: raise this every time the file changes, so party members get offered the update (yyyymmdd.nn)
-const TQR_BUILD='20261211.09';
+const TQR_BUILD='20261211.10';
 // This page's own file, as it was loaded (nothing has changed the page yet at this point). Shared with your party
 // when you turn on "Share my planner version", so friends can update without you sending the file.
-const TQR_SRC='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
 {
 /*LOGIC_START*/
 const API='https://api.tarkov.dev/graphql';
@@ -1208,7 +1206,7 @@ function sqState(){const q={};for(const t of myTasks())if(isActive(t.id)&&HEX24.
     // where I am this raid (from my last screenshot), so the party sees me on their map
   const L=P.livePos&&Date.now()-P.livePos.at<3*3600e3?P.livePos:null,lp=L?{g:L.g,x:L.pos.x,y:L.pos.y,z:L.pos.z,dx:L.dir?L.dir.x:0,dz:L.dir?L.dir.z:0,at:L.at}:null;
   const sk=Object.keys(P.skip||{}).filter(id=>HEX24.test(id)).slice(0,800),x=sqOffRoute();
-  return {t:'state',v:2,name:(P.name||'Player').slice(0,40),mode:$('mode').value||'',q,d,party,lp,sk,x,build:TQR_BUILD,dev:!!P.sqDev,sync:{on:!!dirHandle&&!!$('autoSync').checked,last:+P.lastSync||0}}}
+  return {t:'state',v:2,name:(P.name||'Player').slice(0,40),mode:$('mode').value||'',q,d,party,lp,sk,x,build:TQR_BUILD,sync:{on:!!dirHandle&&!!$('autoSync').checked,last:+P.lastSync||0}}}
 // objectives on my active quests that my own planner leaves off every route (no key, optional ones hidden), so friends leave them off too
 function sqOffRoute(){const actT=myTasks().filter(t=>isActive(t.id)),d=doneSk(),on=new Set(),off=new Set();
   for(const g of GROUPS||[]){const p=buildPlan(actT,g.ids,d,kctx(g));for(const y of [...p.stops,...p.anywhere])on.add(y.obj.id);for(const y of p.skipped)off.add(y.obj.id)}
@@ -1225,7 +1223,7 @@ function sqClean(d){if(!d||typeof d!=='object'||!d.q||typeof d.q!=='object'||Arr
     const num=v=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<1e5,l=d.lp;
   const lp=l&&typeof l==='object'&&typeof l.g==='string'&&/^[a-z0-9-]{1,40}$/.test(l.g)&&[l.x,l.y,l.z,l.dx,l.dz].every(num)&&typeof l.at==='number'&&Number.isFinite(l.at)?{g:l.g,pos:{x:l.x,y:l.y,z:l.z},dir:{x:l.dx,z:l.dz},at:Math.min(l.at,Date.now())}:null;
   const ids=a=>Array.isArray(a)?a.filter(x=>typeof x==='string'&&HEX24.test(x)).slice(0,800):null;
-  return {name:String(d.name||'').slice(0,40),mode:String(d.mode||'').slice(0,20),q,d:dn,party,lp,sk:ids(d.sk),x:ids(d.x),build:/^\d{8}\.\d{2}$/.test(d.build||'')?d.build:'',dev:d.dev===true,sync:d.sync&&typeof d.sync==='object'?{on:d.sync.on===true,last:Math.min(+d.sync.last||0,Date.now())}:null}}
+  return {name:String(d.name||'').slice(0,40),mode:String(d.mode||'').slice(0,20),q,d:dn,party,lp,sk:ids(d.sk),x:ids(d.x),build:/^\d{8}\.\d{2}$/.test(d.build||'')?d.build:'',sync:d.sync&&typeof d.sync==='object'?{on:d.sync.on===true,last:Math.min(+d.sync.last||0,Date.now())}:null}}
 // each connection remembers what it was last sent, so a friend who connects later still gets every change
 function sqSendTo(c,st,force){try{if(!c||!c.open)return;const k=JSON.stringify(st);if(!force&&c._tqrLast===k)return;c.send(st);c._tqrLast=k}catch{}}
 // called from saveP: send our state to everyone connected once it settles, only if it changed
@@ -1234,15 +1232,6 @@ function sqQueue(){if(!SQ||!SQ.peer)return;clearTimeout(SQ.sendT);SQ.sendT=setTi
 const renderSquadSoon=()=>{clearTimeout(SQ.rT);SQ.rT=setTimeout(()=>{renderSquad()},200)};
 const renderMapsSoon=()=>{clearTimeout(SQ.mT);SQ.mT=setTimeout(()=>{if(TASKS.length)renderMaps()},400)};
 function sqSetOnline(pid,on){const f=friends().find(x=>x.pid===pid);if(f&&f.online!==on){f.online=on;renderSquadSoon()}}
-// Planner updates (developer feature): a party member who shares their version sends their planner file on request.
-// Only from an accepted party member with sharing on, and only when you click Get update.
-function sqSendSrc(pid){const c=SQ.conns[pid];if(!c||!P.sqDev)return;try{c.send({t:'src',build:TQR_BUILD,src:TQR_SRC})}catch{}}
-function sqGotSrc(f,d){if(!f.dev||!SQ.wantSrc||SQ.wantSrc!==f.pid)return;SQ.wantSrc=null;
-  const src=typeof d.src==='string'?d.src:'',ok=/^\d{8}\.\d{2}$/.test(d.build||'')&&src.length>1000&&src.length<8e6&&/^<!DOCTYPE html>/i.test(src)&&src.includes(`const TQR_BUILD='${d.build}'`);
-  if(!ok){toast("That update didn't look like a planner file, so it was ignored.");renderSquad();return}
-  SQ.update={from:f.name,build:d.build,src};renderSquad();
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([src],{type:'text/html'}));a.download='tarkov-quest-router.html';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
-  toast(`Saved the new planner (build ${d.build}) to your Downloads. Replace your old planner file with it, then open it.`)}
 // Done / Skip on the party route reaches everyone connected straight away, so all the maps update together.
 // "for" lists the party members the stop belonged to (besides the one who clicked).
 const sqWho=id=>{const p=route&&route.plan;const e=p&&[...(p.stops||[]),...(p.anywhere||[])].find(x=>x.obj&&x.obj.id===id);return e&&e.who};
@@ -1262,12 +1251,10 @@ function sqGotMark(f,d){const o=String(d.o||''),x=OBJ[o];if(!HEX24.test(o)||!x||
   else if(d.k==='unskip'){if(P.skip[o]&&(forMe||party))delete P.skip[o]}
   saveP();if(mine)setTimeout(renderAll,300);else renderMapsSoon()}
 function sqOnData(pid,d){const f=friends().find(x=>x.pid===pid);if(!f||!d||typeof d!=='object')return;
-  if(d.t==='getsrc'){sqSendSrc(pid);return}
-  if(d.t==='src'){sqGotSrc(f,d);return}
   if(d.t==='mark'){if(!f.pending)sqGotMark(f,d);return}
   if(d.t==='state'){const s=sqClean(d);if(!s)return;if(s.name)f.name=s.name;f.mode=s.mode;f.q=s.q;if(s.d){f.d=s.d;for(const id of s.d)delete f.q[id]}  /* finished beats active */
     {const L=friends();for(let i=L.length-1;i>=0;i--)if(!L[i].pid&&L[i].name===f.name)L.splice(i,1)}  /* an old squad-code copy of this friend is out of date now */
-    f.build=s.build;f.dev=s.dev;f.sync=s.sync;f.livePos=s.lp;f.sk=s.sk;f.x=s.x;{const sig=JSON.stringify([s.q,s.d]);if(sig!==f.sig){if(f.sig)f.changed=Date.now();f.sig=sig}}if(f.dev&&f.build>TQR_BUILD&&f.toldBuild!==f.build){f.toldBuild=f.build;toast(`${f.name} has a newer planner version. Get it on Profile → Party.`)}
+    f.build=s.build;f.sync=s.sync;f.livePos=s.lp;f.sk=s.sk;f.x=s.x;{const sig=JSON.stringify([s.q,s.d]);if(sig!==f.sig){if(f.sig)f.changed=Date.now();f.sig=sig}}if(f.build>TQR_BUILD&&f.toldBuild!==f.build){f.toldBuild=f.build;toast(`${f.name} has a newer planner version. Reload this page to get it.`)}
     f.at=Date.now();f.pending=false;f.online=true;f.seen=Date.now();
     sqPartyFrom(f,s.party);saveP();renderSquadSoon();renderMapsSoon()}}
 // A friend told us who else is in their party: connect to those people too (they'll recognise us the same way).
@@ -1350,11 +1337,10 @@ function sqNetUI(){const n=$('sqNet');if(!n)return;const L=friends().filter(f=>f
 function renderSquad(){const L=friends(),mode=$('mode').value,ML={regular:'PvP',pve:'PvE','pvp-season':'PvP season'};
   if(!P.peerId){P.peerId=sqNewId();saveP()}$('sqId').textContent=P.peerId;sqEnsure();sqNetUI();
   const req=Object.entries(SQ.pending);
-  sqReqBadge();$('sqBuild').textContent=TQR_BUILD;$('sqDev').checked=!!P.sqDev;
-  // a party member with a newer planner who shares it
-  const newer=L.filter(f=>f.pid&&f.dev&&f.build&&f.build>TQR_BUILD);
-  $('sqUpd').innerHTML=SQ.update?`<div class="ldr" style="margin-top:6px;border-color:var(--ok)"><span>New planner (build ${esc(SQ.update.build)}) from <b>${esc(SQ.update.from)}</b> saved to your Downloads. Replace your old planner file with it and open the new one.</span><button class="sm" data-sqresave="1">Save again</button></div>`
-    :newer.map(f=>`<div class="ldr" style="margin-top:6px;border-color:var(--ok)"><span><b>${esc(f.name)}</b> has a newer planner version <span class="small">(build ${esc(f.build)}, yours is ${esc(TQR_BUILD)})</span>${SQ.conns[f.pid]?'':' <span class="small">· connects when their planner is open</span>'}</span><button class="sm pri" data-sqget="${esc(f.pid)}" ${SQ.conns[f.pid]?'':'disabled'}>${SQ.wantSrc===f.pid?'Getting…':'Get update'}</button></div>`).join('');
+  sqReqBadge();
+  // a party member is on a newer planner: this page is out of date
+  const newer=L.filter(f=>f.pid&&f.build&&f.build>TQR_BUILD).sort((a,b)=>a.build<b.build?1:-1)[0];
+  $('sqUpd').innerHTML=newer?`<div class="ldr" style="margin-top:6px;border-color:var(--ok)"><span><b>${esc(newer.name)}</b> has a newer planner version <span class="small">(build ${esc(newer.build)}, yours is ${esc(TQR_BUILD)})</span>. Reload this page to get it.</span></div>`:'';
   $('sqReq').innerHTML=req.map(([pid,p])=>`<div class="ldr" style="margin-top:6px;border-color:var(--hot)"><span><b>${esc(p.name||'Someone')}</b> <span class="small">(${esc(pid)}) wants to join your party</span></span><span class="ctl"><button class="sm pri" data-sqok="${esc(pid)}">Accept</button><button class="sm" data-sqno="${esc(pid)}">Decline</button></span></div>`).join('');
   const ago=t=>{if(!t)return '';const m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':new Date(t).toLocaleDateString()};
   const meM=sqMembers()[0];
@@ -1379,9 +1365,6 @@ $('sqAdd').onclick=()=>{const v=$('sqIn').value.trim().toLowerCase();
   $('sqMsg').textContent='Request sent. It goes through when their planner is open and they accept; then you also connect to the rest of their party.';
   sqEnsure(true).then(()=>sqDial(v));renderSquad()};
 $('sqIn').addEventListener('keydown',e=>{if(e.key==='Enter')$('sqAdd').click()});
-$('sqDev').onchange=()=>{P.sqDev=$('sqDev').checked;saveP()};
-$('sqUpd').onclick=e=>{const g=e.target.closest('[data-sqget]');if(g){const c=SQ.conns[g.dataset.sqget];if(!c)return;SQ.wantSrc=g.dataset.sqget;try{c.send({t:'getsrc'})}catch{}renderSquad();setTimeout(()=>{if(SQ.wantSrc===g.dataset.sqget){SQ.wantSrc=null;renderSquad();toast("Didn't get the update. Make sure their planner is open, then try again.")}},30000);return}
-  if(e.target.closest('[data-sqresave]')&&SQ.update){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([SQ.update.src],{type:'text/html'}));a.download='tarkov-quest-router.html';a.click()}};
 $('sqReq').onclick=e=>{const a=e.target.closest('[data-sqok]');if(a){sqAccept(a.dataset.sqok);return}const d=e.target.closest('[data-sqno]');if(d)sqDecline(d.dataset.sqno)};
 $('sqCopy').onclick=async()=>{const c=squadCode();
   try{await navigator.clipboard.writeText(c);$('sqMsg').textContent=`Squad code copied (${c.length} characters). It's a snapshot: send a new one after you play.`}
@@ -1410,7 +1393,7 @@ function sqBar(s){const M=sqMembers();if(M.length<2)return '';
         (s.shared&&s.shared.length?` Also on the route: <b>${s.shared.length}</b> quest${s.shared.length===1?'':'s'} you both have active: ${s.shared.map(nm).join(', ')}.`:'')+`</div>`;
       h+=`<label class="small" style="flex-basis:100%;display:flex;gap:6px;align-items:center"><input type="checkbox" id="sqShared" ${P.sqCatchShared!==false?'checked':''}> Also quests we both have active</label>`}}
   else if(s.mode==='squad')h+=`<span class="small">Each stop is tagged with whose it is: ${M.map(m=>pchip(m.name)).join('')}. Your kit and keys below are just yours.</span>`;
-  {const old=M.slice(1).filter(m=>m.f&&m.f.at&&(!m.f.build||m.f.build<TQR_BUILD||!Array.isArray(m.f.x)));if(old.length&&s.mode!=='me')h+=`<div class="small" style="flex-basis:100%;color:#ffb46b">${old.map(m=>esc(m.name)).join(', ')} ${old.length===1?'is':'are'} on an older planner${old.length===1&&old[0].f.build?' (build '+esc(old[0].f.build)+')':''}, so your routes won't match and Done/Skip may not reach them. Send them this version: Profile → Party.</div>`}
+  {const old=M.slice(1).filter(m=>m.f&&m.f.at&&(!m.f.build||m.f.build<TQR_BUILD||!Array.isArray(m.f.x)));if(old.length&&s.mode!=='me')h+=`<div class="small" style="flex-basis:100%;color:#ffb46b">${old.map(m=>esc(m.name)).join(', ')} ${old.length===1?'is':'are'} on an older planner${old.length===1&&old[0].f.build?' (build '+esc(old[0].f.build)+')':''}, so your routes won't match and Done/Skip may not reach them. Ask them to reload the planner.</div>`}
   return h+'</div>'}
 function sqMode(){const M=sqMembers(),on=M.slice(1).map(m=>m.f);if(M.length<2||P.sqMode==='me')return {mode:'me',on:[],M};
   if(P.sqMode==='catchup'){let c=P.sqCatch;
